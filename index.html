@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>在线提词器</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="在线提词器" />
+
+  <script>
+    // ===== 登录验证 =====
+    const LOGIN_USERNAME = "DDBDD";
+    const LOGIN_PASSWORD = "DDbDD";
+
+    function denyAccess() {
+      document.documentElement.innerHTML = `
+        <head>
+          <meta charset="UTF-8" />
+          <title>访问被拒绝</title>
+          <style>
+            html, body {
+              margin: 0;
+              width: 100%;
+              height: 100%;
+              background: #000;
+              color: #fff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            }
+            .box {
+              text-align: center;
+              padding: 24px;
+              border: 1px solid #333;
+              border-radius: 14px;
+              background: #111;
+              box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+            }
+            .title {
+              font-size: 28px;
+              font-weight: 700;
+              margin-bottom: 10px;
+            }
+            .desc {
+              color: #bbb;
+              font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <div class="title">访问被拒绝</div>
+            <div class="desc">账号或密码错误</div>
+          </div>
+        </body>
+      `;
+      throw new Error("Unauthorized");
+    }
+
+    function loginCheck() {
+      const username = prompt("请输入账号：", "");
+      if (username === null) denyAccess();
+
+      const password = prompt("请输入密码：", "");
+      if (password === null) denyAccess();
+
+      if (username !== LOGIN_USERNAME || password !== LOGIN_PASSWORD) {
+        alert("账号或密码错误！");
+        denyAccess();
+      }
+    }
+
+    loginCheck();
+
+    // ===== 方法1：基础防护 =====
+    document.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+    });
+
+    document.addEventListener("keydown", function (e) {
+      const key = e.key ? e.key.toLowerCase() : "";
+
+      if (
+        e.key === "F12" ||
+        (e.ctrlKey && e.shiftKey && key === "i") ||
+        (e.ctrlKey && key === "u")
+      ) {
+        e.preventDefault();
+        return false;
+      }
+    });
+  </script>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #f5f5f5;
+      --accent: #2dd4bf;
+      --panel: #111111;
+      --border: #2a2a2a;
+      --fontSize: 48px;
+      --lineHeight: 1.6;
+      --scrollSpeed: 40;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .controls {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .controls h1 {
+      margin: 0 0 14px;
+      font-size: 22px;
+    }
+
+    .hint {
+      color: #a3a3a3;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    .group {
+      margin-bottom: 14px;
+    }
+
+    .group label {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 8px;
+      color: #d4d4d4;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 240px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      background: #050505;
+      color: var(--fg);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 15px;
+      line-height: 1.6;
+      outline: none;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .row3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #181818;
+      color: var(--fg);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      min-height: 44px;
+    }
+
+    button:hover {
+      border-color: #3a3a3a;
+      background: #202020;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #042f2e;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      min-height: 36px;
+    }
+
+    .value {
+      font-size: 13px;
+      color: #a3a3a3;
+      margin-top: 4px;
+    }
+
+    .checkboxes {
+      display: grid;
+      gap: 8px;
+      font-size: 14px;
+      color: #d4d4d4;
+    }
+
+    .checkboxes label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .stage {
+      position: relative;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .safe-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 120px;
+      margin-top: -60px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      pointer-events: none;
+    }
+
+    .teleprompter {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      overflow: hidden;
+      padding: calc(14vh + env(safe-area-inset-top)) 8vw calc(env(safe-area-inset-bottom) + 20px);
+      cursor: none;
+    }
+
+    .content {
+      width: 100%;
+      font-size: var(--fontSize);
+      line-height: var(--lineHeight);
+      white-space: pre-wrap;
+      word-break: break-word;
+      transform: translateY(100vh);
+      will-change: transform;
+      text-align: center;
+    }
+
+    .mirrorX { transform: scaleX(-1); }
+    .mirrorY { transform: scaleY(-1); }
+    .mirrorXY { transform: scale(-1, -1); }
+
+    .status {
+      position: absolute;
+      right: 16px;
+      top: calc(env(safe-area-inset-top) + 16px);
+      background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #e5e5e5;
+      backdrop-filter: blur(6px);
+      z-index: 5;
+    }
+
+    .mini {
+      position: absolute;
+      left: 16px;
+      bottom: calc(env(safe-area-inset-bottom) + 16px);
+      background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #d4d4d4;
+      line-height: 1.6;
+      backdrop-filter: blur(6px);
+      z-index: 5;
+    }
+
+    .install-tip {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: calc(env(safe-area-inset-top) + 16px);
+      z-index: 8;
+      display: none;
+      background: rgba(17,17,17,0.95);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e5e5e5;
+    }
+
+    .install-tip.show {
+      display: block;
+    }
+
+    .install-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .install-actions button {
+      min-height: 40px;
+      font-size: 13px;
+    }
+
+    .hidden-ui .controls {
+      display: none;
+    }
+
+    .hidden-ui .app {
+      grid-template-columns: 1fr;
+    }
+
+    .hidden-ui .teleprompter {
+      padding-left: 10vw;
+      padding-right: 10vw;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42vh 1fr;
+      }
+      .controls {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .content {
+        font-size: 36px;
+      }
+      .mini {
+        font-size: 11px;
+        left: 10px;
+        right: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="controls">
+      <h1>在线提词器</h1>
+      <div class="hint">
+        快捷键：<br>
+        空格：开始/暂停　↑ ↓：调速度　+ -：调字号<br>
+        R：重置位置　F：全屏　H：隐藏左侧面板　M：水平镜像
+      </div>
+
+      <div class="group">
+        <label for="scriptInput">文稿内容</label>
+        <textarea id="scriptInput">大家好，欢迎使用这个单文件在线提词器。
+
+你可以把演讲稿、口播稿、直播话术，直接粘贴到左侧输入框中。
+
+点击“应用文稿”后，再点击“开始”，文字就会从下往上自动滚动。
+
+你还可以调整速度、字号、行距，并切换镜像显示。
+
+祝你录制顺利，发言流畅。</textarea>
+      </div>
+
+      <div class="group row">
+        <button class="primary" id="applyBtn">应用文稿</button>
+        <button id="playBtn">开始</button>
+      </div>
+
+      <div class="group row3">
+        <button id="slowerBtn">减速</button>
+        <button id="resetBtn">重置</button>
+        <button id="fasterBtn">加速</button>
+      </div>
+
+      <div class="group row3">
+        <button id="smallerBtn">字号-</button>
+        <button id="fullscreenBtn">全屏</button>
+        <button id="biggerBtn">字号+</button>
+      </div>
+
+      <div class="group">
+        <label for="speedRange">滚动速度</label>
+        <input id="speedRange" type="range" min="10" max="200" step="1" value="40">
+        <div class="value"><span id="speedValue">40</span> px/秒</div>
+      </div>
+
+      <div class="group">
+        <label for="fontRange">字体大小</label>
+        <input id="fontRange" type="range" min="24" max="96" step="1" value="48">
+        <div class="value"><span id="fontValue">48</span> px</div>
+      </div>
+
+      <div class="group">
+        <label for="lineRange">行距</label>
+        <input id="lineRange" type="range" min="1.2" max="2.2" step="0.05" value="1.6">
+        <div class="value"><span id="lineValue">1.60</span></div>
+      </div>
+
+      <div class="group checkboxes">
+        <label><input type="checkbox" id="mirrorX"> 水平镜像</label>
+        <label><input type="checkbox" id="mirrorY"> 垂直镜像</label>
+        <label><input type="checkbox" id="guideLine" checked> 显示阅读参考线</label>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <div class="install-tip" id="installTip">
+        <div id="installText">可将此提词器添加到手机主屏幕，像 App 一样打开。</div>
+        <div class="install-actions">
+          <button id="installBtn">安装到主屏幕</button>
+          <button id="closeInstallTipBtn">知道了</button>
+        </div>
+      </div>
+
+      <div class="status" id="statusText">已暂停</div>
+      <div class="safe-line" id="safeLine"></div>
+      <div class="teleprompter" id="teleprompter">
+        <div class="content" id="content"></div>
+      </div>
+      <div class="mini">
+        空格 开始/暂停 · ↑ ↓ 调速度 · + - 调字号 · R 重置 · F 全屏
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const body = document.body;
+    const content = document.getElementById('content');
+    const teleprompter = document.getElementById('teleprompter');
+    const safeLine = document.getElementById('safeLine');
+    const statusText = document.getElementById('statusText');
+
+    const scriptInput = document.getElementById('scriptInput');
+    const applyBtn = document.getElementById('applyBtn');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const fasterBtn = document.getElementById('fasterBtn');
+    const slowerBtn = document.getElementById('slowerBtn');
+    const biggerBtn = document.getElementById('biggerBtn');
+    const smallerBtn = document.getElementById('smallerBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    const speedRange = document.getElementById('speedRange');
+    const fontRange = document.getElementById('fontRange');
+    const lineRange = document.getElementById('lineRange');
+    const speedValue = document.getElementById('speedValue');
+    const fontValue = document.getElementById('fontValue');
+    const lineValue = document.getElementById('lineValue');
+
+    const mirrorX = document.getElementById('mirrorX');
+    const mirrorY = document.getElementById('mirrorY');
+    const guideLine = document.getElementById('guideLine');
+
+    const installTip = document.getElementById('installTip');
+    const installBtn = document.getElementById('installBtn');
+    const closeInstallTipBtn = document.getElementById('closeInstallTipBtn');
+    const installText = document.getElementById('installText');
+
+    let deferredPrompt = null;
+    let isPlaying = false;
+    let y = window.innerHeight;
+    let lastTime = 0;
+    let speed = Number(speedRange.value);
+    let fontSize = Number(fontRange.value);
+    let lineHeight = Number(lineRange.value);
+
+    function saveSettings() {
+      const settings = {
+        text: scriptInput.value,
+        speed,
+        fontSize,
+        lineHeight,
+        mx: mirrorX.checked,
+        my: mirrorY.checked,
+        guide: guideLine.checked
+      };
+      localStorage.setItem('teleprompterSettings', JSON.stringify(settings));
+    }
+
+    function loadSettings() {
+      const raw = localStorage.getItem('teleprompterSettings');
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (typeof s.text === 'string') scriptInput.value = s.text;
+        if (s.speed) speedRange.value = s.speed;
+        if (s.fontSize) fontRange.value = s.fontSize;
+        if (s.lineHeight) lineRange.value = s.lineHeight;
+        mirrorX.checked = !!s.mx;
+        mirrorY.checked = !!s.my;
+        guideLine.checked = s.guide !== false;
+      } catch (e) {}
+    }
+
+    function applyScript() {
+      content.textContent = scriptInput.value.trim() || ' ';
+      resetPosition();
+      saveSettings();
+    }
+
+    function resetPosition() {
+      y = window.innerHeight;
+      render();
+    }
+
+    function render() {
+      content.style.transform = `translateY(${y}px)`;
+      document.documentElement.style.setProperty('--fontSize', fontSize + 'px');
+      document.documentElement.style.setProperty('--lineHeight', lineHeight);
+      speedValue.textContent = speed;
+      fontValue.textContent = fontSize;
+      lineValue.textContent = lineHeight.toFixed(2);
+      safeLine.style.display = guideLine.checked ? 'block' : 'none';
+
+      teleprompter.classList.remove('mirrorX', 'mirrorY', 'mirrorXY');
+      if (mirrorX.checked && mirrorY.checked) teleprompter.classList.add('mirrorXY');
+      else if (mirrorX.checked) teleprompter.classList.add('mirrorX');
+      else if (mirrorY.checked) teleprompter.classList.add('mirrorY');
+    }
+
+    function togglePlay(force) {
+      if (typeof force === 'boolean') isPlaying = force;
+      else isPlaying = !isPlaying;
+      playBtn.textContent = isPlaying ? '暂停' : '开始';
+      statusText.textContent = isPlaying ? '滚动中' : '已暂停';
+    }
+
+    function setSpeed(next) {
+      speed = Math.max(10, Math.min(200, Math.round(next)));
+      speedRange.value = speed;
+      render();
+      saveSettings();
+    }
+
+    function setFontSize(next) {
+      fontSize = Math.max(24, Math.min(96, Math.round(next)));
+      fontRange.value = fontSize;
+      render();
+      saveSettings();
+    }
+
+    function setLineHeight(next) {
+      lineHeight = Math.max(1.2, Math.min(2.2, Number(next)));
+      lineRange.value = lineHeight;
+      render();
+      saveSettings();
+    }
+
+    function animate(ts) {
+      if (!lastTime) lastTime = ts;
+      const delta = (ts - lastTime) / 1000;
+      lastTime = ts;
+
+      if (isPlaying) {
+        y -= speed * delta;
+        const fullHeight = content.offsetHeight;
+        if (y < -fullHeight - window.innerHeight * 0.15) {
+          y = window.innerHeight;
+        }
+        render();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    async function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen?.();
+      } else {
+        await document.exitFullscreen?.();
+      }
+    }
+
+    function showInstallTip(text, canInstallButton = false) {
+      installText.textContent = text;
+      installBtn.style.display = canInstallButton ? 'inline-block' : 'none';
+      installTip.classList.add('show');
+    }
+
+    function hideInstallTip() {
+      installTip.classList.remove('show');
+    }
+
+    applyBtn.addEventListener('click', applyScript);
+    playBtn.addEventListener('click', () => togglePlay());
+    resetBtn.addEventListener('click', resetPosition);
+    fasterBtn.addEventListener('click', () => setSpeed(speed + 10));
+    slowerBtn.addEventListener('click', () => setSpeed(speed - 10));
+    biggerBtn.addEventListener('click', () => setFontSize(fontSize + 4));
+    smallerBtn.addEventListener('click', () => setFontSize(fontSize - 4));
+    fullscreenBtn.addEventListener('click', toggleFullscreen);
+    closeInstallTipBtn.addEventListener('click', hideInstallTip);
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      hideInstallTip();
+    });
+
+    speedRange.addEventListener('input', e => setSpeed(e.target.value));
+    fontRange.addEventListener('input', e => setFontSize(e.target.value));
+    lineRange.addEventListener('input', e => setLineHeight(e.target.value));
+    mirrorX.addEventListener('change', () => { render(); saveSettings(); });
+    mirrorY.addEventListener('change', () => { render(); saveSettings(); });
+    guideLine.addEventListener('change', () => { render(); saveSettings(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && e.key !== 'Escape') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSpeed(speed + 5);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSpeed(speed - 5);
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        setFontSize(fontSize + 2);
+      } else if (e.key === '-') {
+        e.preventDefault();
+        setFontSize(fontSize - 2);
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        resetPosition();
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        body.classList.toggle('hidden-ui');
+      } else if (e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        mirrorX.checked = !mirrorX.checked;
+        render();
+        saveSettings();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      render();
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      showInstallTip('可将此提词器安装到手机主屏幕，像 App 一样打开。', true);
+    });
+
+    window.addEventListener('appinstalled', () => {
+      hideInstallTip();
+      alert('已安装到主屏幕，现在可以像 App 一样打开。');
+    });
+
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+
+    if (isIos && !isInStandaloneMode) {
+      setTimeout(() => {
+        showInstallTip('iPhone 上请点 Safari 的“分享”按钮，再点“添加到主屏幕”。');
+      }, 1200);
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register('./sw.js');
+        } catch (err) {
+          console.error('Service Worker 注册失败:', err);
+        }
+      });
+    }
+
+    loadSettings();
+    speed = Number(speedRange.value);
+    fontSize = Number(fontRange.value);
+    lineHeight = Number(lineRange.value);
+    applyScript();
+    togglePlay(false);
+    render();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
